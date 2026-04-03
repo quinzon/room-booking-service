@@ -7,6 +7,7 @@ import (
 
 	"room-booking-service/internal/apperrors"
 	"room-booking-service/internal/domain"
+	database "room-booking-service/internal/infrastructure/db"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -29,7 +30,9 @@ func (repo *UsersRepository) Create(ctx context.Context, user domain.User) (*dom
 		RETURNING id, email, password_hash, role, created_at
 	`
 
-	createdUser, err := scanUser(repo.db.QueryRow(
+	executor := database.GetExecutor(ctx, repo.db)
+
+	createdUser, err := scanUser(executor.QueryRow(
 		ctx,
 		query,
 		user.ID,
@@ -57,7 +60,8 @@ func (repo *UsersRepository) GetByEmail(ctx context.Context, email string) (*dom
 		WHERE email = $1
 	`
 
-	user, err := scanUser(repo.db.QueryRow(ctx, query, email))
+	executor := database.GetExecutor(ctx, repo.db)
+	user, err := scanUser(executor.QueryRow(ctx, query, email))
 	if err == nil {
 		return user, nil
 	}
@@ -79,7 +83,9 @@ func (repo *UsersRepository) Upsert(ctx context.Context, user domain.User) error
 			role = EXCLUDED.role
 	`
 
-	_, err := repo.db.Exec(
+	executor := database.GetExecutor(ctx, repo.db)
+
+	_, err := executor.Exec(
 		ctx,
 		query,
 		user.ID,

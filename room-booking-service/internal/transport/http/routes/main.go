@@ -6,14 +6,24 @@ import (
 )
 
 type Handlers struct {
-	Auth *handlers.AuthHandler
+	Auth  *handlers.AuthHandler
+	Rooms *handlers.RoomsHandler
 }
 
-func SetupMainRouter(handlers Handlers, middlewares ...func(http.Handler) http.Handler) http.Handler {
+type RouteMiddlewares struct {
+	Auth func(http.Handler) http.Handler
+}
+
+func SetupMainRouter(
+	handlers Handlers,
+	routeMiddlewares RouteMiddlewares,
+	middlewares ...func(http.Handler) http.Handler,
+) http.Handler {
 	mux := http.NewServeMux()
 
 	SetupInfoRoutes(mux)
 	SetupAuthRoutes(mux, handlers.Auth)
+	SetupRoomsRoutes(mux, handlers.Rooms, routeMiddlewares.Auth)
 
 	var handler http.Handler = mux
 	for i := len(middlewares) - 1; i >= 0; i-- {

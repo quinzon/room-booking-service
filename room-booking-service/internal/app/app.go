@@ -54,16 +54,23 @@ func (app *App) Run() error {
 	defer postgres.Close()
 
 	usersRepository := repository.NewUsersRepository(postgres.Pool)
+	roomsRepository := repository.NewRoomsRepository(postgres.Pool)
 	passwordHasher := authinfra.NewBcryptPasswordHasher(0)
 	tokenIssuer := authinfra.NewJWTTokenIssuer(app.config.Auth.JWTSecret, app.config.Auth.JWTTTL)
 	authService := service.NewAuthService(usersRepository, passwordHasher, tokenIssuer)
+	roomsService := service.NewRoomsService(roomsRepository)
 	authHandler := handlers.NewAuthHandler(authService, logger)
+	roomsHandler := handlers.NewRoomsHandler(roomsService, logger)
 
 	recoverMw := middleware.RecoverMiddleware(logger)
 	loggerMw := middleware.LoggingMiddleware(logger)
+	authMw := middleware.AuthMiddleware(tokenIssuer)
 
 	api := routes.SetupMainRouter(routes.Handlers{
-		Auth: authHandler,
+		Auth:  authHandler,
+		Rooms: roomsHandler,
+	}, routes.RouteMiddlewares{
+		Auth: authMw,
 	}, recoverMw, loggerMw)
 
 	serverAddr := fmt.Sprintf("%s:%d", app.config.Server.Host, app.config.Server.Port)
