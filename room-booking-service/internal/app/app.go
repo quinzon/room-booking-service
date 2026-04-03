@@ -8,7 +8,11 @@ import (
 	"os"
 	"os/signal"
 	"room-booking-service/internal/config"
+	authinfra "room-booking-service/internal/infrastructure/auth"
 	database "room-booking-service/internal/infrastructure/db"
+	"room-booking-service/internal/repository"
+	"room-booking-service/internal/service"
+	"room-booking-service/internal/transport/http/handlers"
 	"room-booking-service/internal/transport/http/middleware"
 	"room-booking-service/internal/transport/http/routes"
 
@@ -49,10 +53,18 @@ func (app *App) Run() error {
 	}
 	defer postgres.Close()
 
+	usersRepository := repository.NewUsersRepository(postgres.Pool)
+	passwordHasher := authinfra.NewBcryptPasswordHasher(0)
+	tokenIssuer := authinfra.NewJWTTokenIssuer(app.config.Auth.JWTSecret, app.config.Auth.JWTTTL)
+	authService := service.NewAuthService(usersRepository, passwordHasher, tokenIssuer)
+	authHandler := handlers.NewAuthHandler(authService, logger)
+
 	recoverMw := middleware.RecoverMiddleware(logger)
 	loggerMw := middleware.LoggingMiddleware(logger)
 
-	api := routes.SetupMainRouter(recoverMw, loggerMw)
+	api := routes.SetupMainRouter(routes.Handlers{
+		Auth: authHandler,
+	}, recoverMw, loggerMw)
 
 	serverAddr := fmt.Sprintf("%s:%d", app.config.Server.Host, app.config.Server.Port)
 	srv := http.Server{

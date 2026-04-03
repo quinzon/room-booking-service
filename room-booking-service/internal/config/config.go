@@ -9,6 +9,7 @@ import (
 type Config struct {
 	Server   ServerConfig   `envPrefix:"SERVER_"`
 	Postgres PostgresConfig `envPrefix:"POSTGRES_"`
+	Auth     AuthConfig     `envPrefix:"AUTH_"`
 	LogLevel string         `env:"LOG_LEVEL" envDefault:"info"`
 }
 
@@ -25,6 +26,11 @@ type PostgresConfig struct {
 	Password string        `env:"PASSWORD,required"`
 	DBName   string        `env:"DB,required"`
 	Timeout  time.Duration `env:"TIMEOUT" envDefault:"30s"`
+}
+
+type AuthConfig struct {
+	JWTSecret string        `env:"JWT_SECRET" envDefault:"development-secret"`
+	JWTTTL    time.Duration `env:"JWT_TTL" envDefault:"24h"`
 }
 
 func LoadConfig() (*Config, error) {
