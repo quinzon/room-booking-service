@@ -19,6 +19,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-room_booking}
       POSTGRES_TIMEOUT: ${POSTGRES_TIMEOUT:-30s}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-development-secret}
+      AUTH_JWT_TTL: ${AUTH_JWT_TTL:-24h}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     restart: unless-stopped
     depends_on:
@@ -34,6 +36,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-room_booking}
     networks:
       - backend_network
+    ports:
+      - "${POSTGRES_PORT:-5432}:${POSTGRES_PORT:-5432}"
     restart: unless-stopped
     volumes:
       - postgres_data:/var/lib/postgresql/data
