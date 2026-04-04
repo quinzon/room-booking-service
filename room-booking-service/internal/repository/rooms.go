@@ -62,6 +62,27 @@ func (repo *RoomsRepository) LockByID(ctx context.Context, roomID string) error 
 	return err
 }
 
+func (repo *RoomsRepository) ExistsByID(ctx context.Context, roomID string) (bool, error) {
+	const query = `
+		SELECT 1
+		FROM rooms
+		WHERE id = $1
+	`
+
+	executor := database.GetExecutor(ctx, repo.db)
+	var exists int
+	err := executor.QueryRow(ctx, query, roomID).Scan(&exists)
+	if err == nil {
+		return true, nil
+	}
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+
+	return false, err
+}
+
 func (repo *RoomsRepository) List(ctx context.Context) ([]domain.Room, error) {
 	const query = `
 		SELECT id, name, description, capacity, created_at

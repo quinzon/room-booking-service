@@ -70,10 +70,17 @@ func (app *App) Run() error {
 		slotsRepository,
 		txManager,
 	)
+	slotsService := service.NewSlotsService(
+		roomsRepository,
+		schedulesRepository,
+		slotsRepository,
+		txManager,
+	)
 
 	authHandler := handlers.NewAuthHandler(authService, logger)
 	roomsHandler := handlers.NewRoomsHandler(roomsService, logger)
 	schedulesHandler := handlers.NewSchedulesHandler(schedulesService, logger)
+	slotsHandler := handlers.NewSlotsHandler(slotsService, logger)
 
 	recoverMw := middleware.RecoverMiddleware(logger)
 	loggerMw := middleware.LoggingMiddleware(logger)
@@ -83,6 +90,7 @@ func (app *App) Run() error {
 		Auth:      authHandler,
 		Rooms:     roomsHandler,
 		Schedules: schedulesHandler,
+		Slots:     slotsHandler,
 	}, routes.RouteMiddlewares{
 		Auth: authMw,
 	}, recoverMw, loggerMw)

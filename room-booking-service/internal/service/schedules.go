@@ -11,11 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const (
-	slotDuration           = 30 * time.Minute
-	initialSlotsWindowDays = 7
-)
-
 type SchedulesRepository interface {
 	ExistsByRoomID(ctx context.Context, roomID string) (bool, error)
 	Create(ctx context.Context, schedule domain.Schedule) (*domain.Schedule, error)
@@ -88,7 +83,7 @@ func (s *SchedulesService) Create(
 			return err
 		}
 
-		slots, err := generateSlots(*createdSchedule, time.Now().UTC(), initialSlotsWindowDays)
+		slots, err := generateSlotsWindow(*createdSchedule, time.Now().UTC(), slotsGenerationWindowDays, nil)
 		if err != nil {
 			return err
 		}
@@ -160,81 +155,4 @@ func normalizeDaysOfWeek(daysOfWeek []int) []int {
 	slices.Sort(normalized)
 
 	return normalized
-}
-
-func parseClock(value string) (time.Time, error) {
-	if parsed, err := time.Parse("15:04", value); err == nil {
-		return parsed, nil
-	}
-
-	return time.Parse("3:04", value)
-}
-
-func generateSlots(schedule domain.Schedule, from time.Time, days int) ([]domain.Slot, error) {
-	startClock, err := parseClock(schedule.StartTime)
-	if err != nil {
-		return nil, err
-	}
-
-	endClock, err := parseClock(schedule.EndTime)
-	if err != nil {
-		return nil, err
-	}
-
-	fromUTC := from.UTC()
-	baseDate := time.Date(fromUTC.Year(), fromUTC.Month(), fromUTC.Day(), 0, 0, 0, 0, time.UTC)
-
-	slots := make([]domain.Slot, 0)
-	for dayOffset := 0; dayOffset < days; dayOffset++ {
-		date := baseDate.AddDate(0, 0, dayOffset)
-		if !slices.Contains(schedule.DaysOfWeek, toScheduleWeekday(date.Weekday())) {
-			continue
-		}
-
-		slotStart := time.Date(
-			date.Year(),
-			date.Month(),
-			date.Day(),
-			startClock.Hour(),
-			startClock.Minute(),
-			0,
-			0,
-			time.UTC,
-		)
-		dayEnd := time.Date(
-			date.Year(),
-			date.Month(),
-			date.Day(),
-			endClock.Hour(),
-			endClock.Minute(),
-			0,
-			0,
-			time.UTC,
-		)
-
-		for currentStart := slotStart; currentStart.Before(dayEnd); currentStart = currentStart.Add(slotDuration) {
-			currentEnd := currentStart.Add(slotDuration)
-			if currentEnd.After(dayEnd) {
-				break
-			}
-
-			slots = append(slots, domain.Slot{
-				ID:     uuid.NewString(),
-				RoomID: schedule.RoomID,
-				Start:  currentStart,
-				End:    currentEnd,
-			})
-		}
-	}
-
-	return slots, nil
-}
-
-func toScheduleWeekday(weekday time.Weekday) int {
-	switch weekday {
-	case time.Sunday:
-		return 7
-	default:
-		return int(weekday)
-	}
 }
