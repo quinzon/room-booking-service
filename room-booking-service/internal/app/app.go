@@ -54,16 +54,45 @@ func (app *App) Run() error {
 	defer postgres.Close()
 
 	usersRepository := repository.NewUsersRepository(postgres.Pool)
+	roomsRepository := repository.NewRoomsRepository(postgres.Pool)
+	schedulesRepository := repository.NewSchedulesRepository(postgres.Pool)
+	slotsRepository := repository.NewSlotsRepository(postgres.Pool)
+	txManager := database.NewTransactionManager(postgres.Pool)
+
 	passwordHasher := authinfra.NewBcryptPasswordHasher(0)
 	tokenIssuer := authinfra.NewJWTTokenIssuer(app.config.Auth.JWTSecret, app.config.Auth.JWTTTL)
+
 	authService := service.NewAuthService(usersRepository, passwordHasher, tokenIssuer)
+	roomsService := service.NewRoomsService(roomsRepository)
+	schedulesService := service.NewSchedulesService(
+		roomsRepository,
+		schedulesRepository,
+		slotsRepository,
+		txManager,
+	)
+	slotsService := service.NewSlotsService(
+		roomsRepository,
+		schedulesRepository,
+		slotsRepository,
+		txManager,
+	)
+
 	authHandler := handlers.NewAuthHandler(authService, logger)
+	roomsHandler := handlers.NewRoomsHandler(roomsService, logger)
+	schedulesHandler := handlers.NewSchedulesHandler(schedulesService, logger)
+	slotsHandler := handlers.NewSlotsHandler(slotsService, logger)
 
 	recoverMw := middleware.RecoverMiddleware(logger)
 	loggerMw := middleware.LoggingMiddleware(logger)
+	authMw := middleware.AuthMiddleware(tokenIssuer)
 
 	api := routes.SetupMainRouter(routes.Handlers{
-		Auth: authHandler,
+		Auth:      authHandler,
+		Rooms:     roomsHandler,
+		Schedules: schedulesHandler,
+		Slots:     slotsHandler,
+	}, routes.RouteMiddlewares{
+		Auth: authMw,
 	}, recoverMw, loggerMw)
 
 	serverAddr := fmt.Sprintf("%s:%d", app.config.Server.Host, app.config.Server.Port)

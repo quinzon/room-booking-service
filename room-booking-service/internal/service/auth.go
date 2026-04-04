@@ -74,7 +74,7 @@ func (s *AuthService) Register(ctx context.Context, email, password, role string
 			return nil, err
 		}
 
-		return nil, fmt.Errorf("register user: %w", err)
+		return nil, err
 	}
 
 	return sanitizeUser(createdUser), nil
@@ -87,7 +87,7 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (*domai
 			return nil, apperrors.ErrInvalidCredentials
 		}
 
-		return nil, fmt.Errorf("find user for login: %w", err)
+		return nil, err
 	}
 
 	ok, err := s.passwordHasher.Verify(password, user.PasswordHash)
@@ -114,7 +114,7 @@ func (s *AuthService) DummyLogin(ctx context.Context, role string) (*domain.Acce
 	}
 
 	if err := s.usersRepo.Upsert(ctx, *user); err != nil {
-		return nil, fmt.Errorf("upsert dummy user: %w", err)
+		return nil, err
 	}
 
 	token, err := s.tokenIssuer.Issue(*user)

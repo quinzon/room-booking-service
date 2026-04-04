@@ -14,6 +14,9 @@ type ErrorCode string
 const (
 	ErrorCodeInvalidRequest ErrorCode = "INVALID_REQUEST"
 	ErrorCodeUnauthorized   ErrorCode = "UNAUTHORIZED"
+	ErrorCodeRoomNotFound   ErrorCode = "ROOM_NOT_FOUND"
+	ErrorCodeScheduleExists ErrorCode = "SCHEDULE_EXISTS"
+	ErrorCodeForbidden      ErrorCode = "FORBIDDEN"
 	ErrorCodeInternalError  ErrorCode = "INTERNAL_ERROR"
 )
 
@@ -30,12 +33,20 @@ func WriteAppError(w http.ResponseWriter, logger *slog.Logger, messageLog string
 	switch {
 	case errors.Is(err, apperrors.ErrInvalidRequest):
 		WriteError(w, http.StatusBadRequest, ErrorCodeInvalidRequest, "invalid request")
-	case errors.Is(err, apperrors.ErrEmailAlreadyExists):
-		WriteError(w, http.StatusBadRequest, ErrorCodeInvalidRequest, "invalid request")
 	case errors.Is(err, apperrors.ErrInvalidCredentials):
-		WriteError(w, http.StatusUnauthorized, ErrorCodeInvalidRequest, "invalid request")
+		WriteError(w, http.StatusUnauthorized, ErrorCodeUnauthorized, "invalid credentials")
 	case errors.Is(err, apperrors.ErrUnauthorized):
 		WriteError(w, http.StatusUnauthorized, ErrorCodeUnauthorized, "unauthorized")
+	case errors.Is(err, apperrors.ErrForbidden):
+		WriteError(w, http.StatusForbidden, ErrorCodeForbidden, "forbidden")
+
+	case errors.Is(err, apperrors.ErrEmailAlreadyExists):
+		WriteError(w, http.StatusBadRequest, ErrorCodeInvalidRequest, "email already exists")
+	case errors.Is(err, apperrors.ErrRoomNotFound):
+		WriteError(w, http.StatusNotFound, ErrorCodeRoomNotFound, "room not found")
+	case errors.Is(err, apperrors.ErrScheduleExists):
+		WriteError(w, http.StatusConflict, ErrorCodeScheduleExists, "schedule for this room already exists and cannot be changed")
+
 	default:
 		if logger != nil {
 			logAttrs := append(attrs, "err", err)
