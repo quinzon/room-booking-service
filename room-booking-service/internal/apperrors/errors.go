@@ -9,4 +9,6 @@ var (
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	ErrEmailAlreadyExists = errors.New("email already exists")
 	ErrUserNotFound       = errors.New("user not found")
+	ErrRoomNotFound       = errors.New("room not found")
+	ErrScheduleExists     = errors.New("schedule exists")
 )

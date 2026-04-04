@@ -6,8 +6,9 @@ import (
 )
 
 type Handlers struct {
-	Auth  *handlers.AuthHandler
-	Rooms *handlers.RoomsHandler
+	Auth      *handlers.AuthHandler
+	Rooms     *handlers.RoomsHandler
+	Schedules *handlers.SchedulesHandler
 }
 
 type RouteMiddlewares struct {
@@ -24,6 +25,7 @@ func SetupMainRouter(
 	SetupInfoRoutes(mux)
 	SetupAuthRoutes(mux, handlers.Auth)
 	SetupRoomsRoutes(mux, handlers.Rooms, routeMiddlewares.Auth)
+	SetupSchedulesRoutes(mux, handlers.Schedules, routeMiddlewares.Auth)
 
 	var handler http.Handler = mux
 	for i := len(middlewares) - 1; i >= 0; i-- {

@@ -40,9 +40,9 @@ func (tm *TransactionManager) WithTransaction(ctx context.Context, fn func(conte
 	cleanupCtx := context.WithoutCancel(ctx)
 
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if rec := recover(); rec != nil {
 			_ = tx.Rollback(cleanupCtx)
-			panic(recovered)
+			panic(rec)
 		}
 
 		if err != nil {

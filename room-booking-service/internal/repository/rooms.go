@@ -2,11 +2,14 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"room-booking-service/internal/apperrors"
 	"room-booking-service/internal/domain"
 	database "room-booking-service/internal/infrastructure/db"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -35,6 +38,28 @@ func (repo *RoomsRepository) Create(ctx context.Context, room domain.Room) (*dom
 	}
 
 	return createdRoom, nil
+}
+
+func (repo *RoomsRepository) LockByID(ctx context.Context, roomID string) error {
+	const query = `
+		SELECT id
+		FROM rooms
+		WHERE id = $1
+		FOR UPDATE
+	`
+
+	executor := database.GetExecutor(ctx, repo.db)
+	var id string
+	err := executor.QueryRow(ctx, query, roomID).Scan(&id)
+	if err == nil {
+		return nil
+	}
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apperrors.ErrRoomNotFound
+	}
+
+	return err
 }
 
 func (repo *RoomsRepository) List(ctx context.Context) ([]domain.Room, error) {

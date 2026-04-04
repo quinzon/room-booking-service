@@ -55,20 +55,34 @@ func (app *App) Run() error {
 
 	usersRepository := repository.NewUsersRepository(postgres.Pool)
 	roomsRepository := repository.NewRoomsRepository(postgres.Pool)
+	schedulesRepository := repository.NewSchedulesRepository(postgres.Pool)
+	slotsRepository := repository.NewSlotsRepository(postgres.Pool)
+	txManager := database.NewTransactionManager(postgres.Pool)
+
 	passwordHasher := authinfra.NewBcryptPasswordHasher(0)
 	tokenIssuer := authinfra.NewJWTTokenIssuer(app.config.Auth.JWTSecret, app.config.Auth.JWTTTL)
+
 	authService := service.NewAuthService(usersRepository, passwordHasher, tokenIssuer)
 	roomsService := service.NewRoomsService(roomsRepository)
+	schedulesService := service.NewSchedulesService(
+		roomsRepository,
+		schedulesRepository,
+		slotsRepository,
+		txManager,
+	)
+
 	authHandler := handlers.NewAuthHandler(authService, logger)
 	roomsHandler := handlers.NewRoomsHandler(roomsService, logger)
+	schedulesHandler := handlers.NewSchedulesHandler(schedulesService, logger)
 
 	recoverMw := middleware.RecoverMiddleware(logger)
 	loggerMw := middleware.LoggingMiddleware(logger)
 	authMw := middleware.AuthMiddleware(tokenIssuer)
 
 	api := routes.SetupMainRouter(routes.Handlers{
-		Auth:  authHandler,
-		Rooms: roomsHandler,
+		Auth:      authHandler,
+		Rooms:     roomsHandler,
+		Schedules: schedulesHandler,
 	}, routes.RouteMiddlewares{
 		Auth: authMw,
 	}, recoverMw, loggerMw)
