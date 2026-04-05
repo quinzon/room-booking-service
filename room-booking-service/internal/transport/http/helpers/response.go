@@ -58,6 +58,8 @@ func WriteAppError(w http.ResponseWriter, logger *slog.Logger, messageLog string
 		WriteError(w, http.StatusNotFound, ErrorCodeBookingNotFound, "booking not found")
 	case errors.Is(err, apperrors.ErrCancelAnotherUsers):
 		WriteError(w, http.StatusForbidden, ErrorCodeForbidden, "cannot cancel another user's booking")
+	case errors.Is(err, apperrors.ErrConferenceUnavailable):
+		WriteError(w, http.StatusServiceUnavailable, ErrorCodeInternalError, "conference service unavailable")
 
 	default:
 		if logger != nil {

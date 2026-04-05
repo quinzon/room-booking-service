@@ -16,7 +16,7 @@ import (
 )
 
 type BookingsService interface {
-	Create(ctx context.Context, authenticatedUser domain.AuthenticatedUser, slotID string) (*domain.Booking, error)
+	Create(ctx context.Context, authenticatedUser domain.AuthenticatedUser, slotID string, createConferenceLink bool) (*domain.Booking, error)
 	My(ctx context.Context, authenticatedUser domain.AuthenticatedUser) ([]domain.Booking, error)
 	Cancel(ctx context.Context, authenticatedUser domain.AuthenticatedUser, bookingID string) (*domain.Booking, error)
 	List(ctx context.Context, authenticatedUser domain.AuthenticatedUser, page int, pageSize int) ([]domain.Booking, int, error)
@@ -52,7 +52,7 @@ func (h *BookingsHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	booking, err := h.bookingsService.Create(r.Context(), authenticatedUser, req.SlotID)
+	booking, err := h.bookingsService.Create(r.Context(), authenticatedUser, req.SlotID, req.CreateConferenceLink)
 	if err != nil {
 		helpers.WriteAppError(w, h.logger, "create booking failed", err)
 		return

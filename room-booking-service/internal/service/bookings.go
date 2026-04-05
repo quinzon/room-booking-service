@@ -14,6 +14,10 @@ type BookingSlotsRepository interface {
 	GetByIDForUpdate(ctx context.Context, slotID string) (*domain.Slot, error)
 }
 
+type ConferenceLinkProvider interface {
+	GetOrCreate(ctx context.Context, slotID string) (string, error)
+}
+
 type BookingsRepository interface {
 	HasActiveBySlotID(ctx context.Context, slotID string) (bool, error)
 	Create(ctx context.Context, booking domain.Booking) (*domain.Booking, error)
@@ -27,17 +31,20 @@ type BookingsRepository interface {
 type BookingsService struct {
 	slotsRepository    BookingSlotsRepository
 	bookingsRepository BookingsRepository
+	conferenceLinks    ConferenceLinkProvider
 	txManager          TransactionManager
 }
 
 func NewBookingsService(
 	slotsRepository BookingSlotsRepository,
 	bookingsRepository BookingsRepository,
+	conferenceLinks ConferenceLinkProvider,
 	txManager TransactionManager,
 ) *BookingsService {
 	return &BookingsService{
 		slotsRepository:    slotsRepository,
 		bookingsRepository: bookingsRepository,
+		conferenceLinks:    conferenceLinks,
 		txManager:          txManager,
 	}
 }
@@ -46,6 +53,7 @@ func (s *BookingsService) Create(
 	ctx context.Context,
 	authenticatedUser domain.AuthenticatedUser,
 	slotID string,
+	createConferenceLink bool,
 ) (*domain.Booking, error) {
 	if authenticatedUser.Role != domain.UserRoleUser {
 		return nil, apperrors.ErrForbidden
@@ -73,12 +81,23 @@ func (s *BookingsService) Create(
 			return apperrors.ErrSlotAlreadyBooked
 		}
 
+		var conferenceLink *string
+		if createConferenceLink {
+			link, err := s.conferenceLinks.GetOrCreate(txCtx, slot.ID)
+			if err != nil {
+				return apperrors.ErrConferenceUnavailable
+			}
+
+			conferenceLink = &link
+		}
+
 		booking := domain.Booking{
-			ID:        uuid.NewString(),
-			SlotID:    slot.ID,
-			UserID:    authenticatedUser.UserID,
-			Status:    domain.BookingStatusActive,
-			CreatedAt: new(now),
+			ID:             uuid.NewString(),
+			SlotID:         slot.ID,
+			UserID:         authenticatedUser.UserID,
+			Status:         domain.BookingStatusActive,
+			ConferenceLink: conferenceLink,
+			CreatedAt:      new(now),
 		}
 
 		createdBooking, err = s.bookingsRepository.Create(txCtx, booking)

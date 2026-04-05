@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"room-booking-service/internal/config"
 	authinfra "room-booking-service/internal/infrastructure/auth"
+	conferenceinfra "room-booking-service/internal/infrastructure/conference"
 	database "room-booking-service/internal/infrastructure/db"
 	"room-booking-service/internal/repository"
 	"room-booking-service/internal/service"
@@ -62,6 +63,7 @@ func (app *App) Run() error {
 
 	passwordHasher := authinfra.NewBcryptPasswordHasher(0)
 	tokenIssuer := authinfra.NewJWTTokenIssuer(app.config.Auth.JWTSecret, app.config.Auth.JWTTTL)
+	conferenceLinks := conferenceinfra.NewLinkProvider()
 
 	authService := service.NewAuthService(usersRepository, passwordHasher, tokenIssuer)
 	roomsService := service.NewRoomsService(roomsRepository)
@@ -71,7 +73,7 @@ func (app *App) Run() error {
 		schedulesRepository,
 		slotsRepository,
 	)
-	bookingsService := service.NewBookingsService(slotsRepository, bookingsRepository, txManager)
+	bookingsService := service.NewBookingsService(slotsRepository, bookingsRepository, conferenceLinks, txManager)
 
 	authHandler := handlers.NewAuthHandler(authService, logger)
 	roomsHandler := handlers.NewRoomsHandler(roomsService, logger)
