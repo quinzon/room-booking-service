@@ -1,0 +1,22 @@
+template: testify
+force-file-write: true
+formatter: goimports
+dir: internal/service/mocks
+pkgname: mocks
+filename: '{{.InterfaceName}}.go'
+structname: '{{.Mock}}{{.InterfaceName}}'
+packages:
+  room-booking-service/internal/service:
+    interfaces:
+      AuthUsersRepository:
+      PasswordHasher:
+      TokenIssuer:
+      RoomsRepository:
+      SchedulesRepository:
+      SlotsRoomsRepository:
+      SlotsSchedulesRepository:
+      SlotsStorage:
+      BookingSlotsRepository:
+      BookingsRepository:
+      ConferenceLinkProvider:
+      TransactionManager:
