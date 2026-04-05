@@ -36,14 +36,12 @@ func (s *RoomsService) Create(
 		return nil, apperrors.ErrForbidden
 	}
 
-	createdAt := time.Now().UTC()
-
 	room := domain.Room{
 		ID:          uuid.NewString(),
 		Name:        name,
 		Description: description,
 		Capacity:    capacity,
-		CreatedAt:   &createdAt,
+		CreatedAt:   new(time.Now().UTC()),
 	}
 
 	createdRoom, err := s.roomsRepository.Create(ctx, room)

@@ -19,7 +19,7 @@ CREATE TABLE rooms
 CREATE TABLE schedules
 (
     id           UUID PRIMARY KEY,
-    room_id      UUID REFERENCES rooms (id) NOT NULL,
+    room_id      UUID REFERENCES rooms (id) NOT NULL UNIQUE,
     days_of_week SMALLINT[]                 NOT NULL,
     start_time   TIME WITHOUT TIME ZONE     NOT NULL,
     end_time     TIME WITHOUT TIME ZONE     NOT NULL
@@ -43,11 +43,8 @@ CREATE TABLE bookings
     created_at      TIMESTAMPTZ
 );
 
-CREATE INDEX schedules_room_id_idx
-    ON schedules (room_id);
-
-CREATE INDEX slots_room_id_start_at_idx
-    ON slots (room_id, start_at, id);
+CREATE UNIQUE INDEX slots_room_id_start_at_idx
+    ON slots (room_id, start_at);
 
 CREATE INDEX bookings_slot_id_idx
     ON bookings (slot_id);

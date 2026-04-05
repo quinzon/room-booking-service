@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"room-booking-service/internal/config"
 	authinfra "room-booking-service/internal/infrastructure/auth"
+	conferenceinfra "room-booking-service/internal/infrastructure/conference"
 	database "room-booking-service/internal/infrastructure/db"
 	"room-booking-service/internal/repository"
 	"room-booking-service/internal/service"
@@ -57,30 +58,28 @@ func (app *App) Run() error {
 	roomsRepository := repository.NewRoomsRepository(postgres.Pool)
 	schedulesRepository := repository.NewSchedulesRepository(postgres.Pool)
 	slotsRepository := repository.NewSlotsRepository(postgres.Pool)
+	bookingsRepository := repository.NewBookingsRepository(postgres.Pool)
 	txManager := database.NewTransactionManager(postgres.Pool)
 
 	passwordHasher := authinfra.NewBcryptPasswordHasher(0)
 	tokenIssuer := authinfra.NewJWTTokenIssuer(app.config.Auth.JWTSecret, app.config.Auth.JWTTTL)
+	conferenceLinks := conferenceinfra.NewLinkProvider()
 
 	authService := service.NewAuthService(usersRepository, passwordHasher, tokenIssuer)
 	roomsService := service.NewRoomsService(roomsRepository)
-	schedulesService := service.NewSchedulesService(
-		roomsRepository,
-		schedulesRepository,
-		slotsRepository,
-		txManager,
-	)
+	schedulesService := service.NewSchedulesService(schedulesRepository)
 	slotsService := service.NewSlotsService(
 		roomsRepository,
 		schedulesRepository,
 		slotsRepository,
-		txManager,
 	)
+	bookingsService := service.NewBookingsService(slotsRepository, bookingsRepository, conferenceLinks, txManager)
 
 	authHandler := handlers.NewAuthHandler(authService, logger)
 	roomsHandler := handlers.NewRoomsHandler(roomsService, logger)
 	schedulesHandler := handlers.NewSchedulesHandler(schedulesService, logger)
 	slotsHandler := handlers.NewSlotsHandler(slotsService, logger)
+	bookingsHandler := handlers.NewBookingsHandler(bookingsService, logger)
 
 	recoverMw := middleware.RecoverMiddleware(logger)
 	loggerMw := middleware.LoggingMiddleware(logger)
@@ -91,6 +90,7 @@ func (app *App) Run() error {
 		Rooms:     roomsHandler,
 		Schedules: schedulesHandler,
 		Slots:     slotsHandler,
+		Bookings:  bookingsHandler,
 	}, routes.RouteMiddlewares{
 		Auth: authMw,
 	}, recoverMw, loggerMw)

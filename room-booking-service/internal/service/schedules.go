@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"slices"
-	"time"
 
 	"room-booking-service/internal/apperrors"
 	"room-booking-service/internal/domain"
@@ -12,36 +11,18 @@ import (
 )
 
 type SchedulesRepository interface {
-	ExistsByRoomID(ctx context.Context, roomID string) (bool, error)
 	Create(ctx context.Context, schedule domain.Schedule) (*domain.Schedule, error)
 }
 
-type SlotsRepository interface {
-	CreateMany(ctx context.Context, slots []domain.Slot) error
-}
-
-type RoomLocker interface {
-	LockByID(ctx context.Context, roomID string) error
-}
-
 type SchedulesService struct {
-	roomLocker          RoomLocker
 	schedulesRepository SchedulesRepository
-	slotsRepository     SlotsRepository
-	txManager           TransactionManager
 }
 
 func NewSchedulesService(
-	roomLocker RoomLocker,
 	schedulesRepository SchedulesRepository,
-	slotsRepository SlotsRepository,
-	txManager TransactionManager,
 ) *SchedulesService {
 	return &SchedulesService{
-		roomLocker:          roomLocker,
 		schedulesRepository: schedulesRepository,
-		slotsRepository:     slotsRepository,
-		txManager:           txManager,
 	}
 }
 
@@ -63,42 +44,7 @@ func (s *SchedulesService) Create(
 		return nil, err
 	}
 
-	var createdSchedule *domain.Schedule
-	err = s.txManager.WithTransaction(ctx, func(txCtx context.Context) error {
-		if err := s.roomLocker.LockByID(txCtx, roomID); err != nil {
-			return err
-		}
-
-		exists, err := s.schedulesRepository.ExistsByRoomID(txCtx, roomID)
-		if err != nil {
-			return err
-		}
-
-		if exists {
-			return apperrors.ErrScheduleExists
-		}
-
-		createdSchedule, err = s.schedulesRepository.Create(txCtx, *schedule)
-		if err != nil {
-			return err
-		}
-
-		slots, err := generateSlotsWindow(*createdSchedule, time.Now().UTC(), slotsGenerationWindowDays, nil)
-		if err != nil {
-			return err
-		}
-
-		if err := s.slotsRepository.CreateMany(txCtx, slots); err != nil {
-			return err
-		}
-
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return createdSchedule, nil
+	return s.schedulesRepository.Create(ctx, *schedule)
 }
 
 func newSchedule(id string, roomID string, daysOfWeek []int, startTime string, endTime string) (*domain.Schedule, error) {

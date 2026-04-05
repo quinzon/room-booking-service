@@ -120,8 +120,7 @@ func scanUser(row pgx.Row) (*domain.User, error) {
 	}
 
 	if createdAt.Valid {
-		timestamp := createdAt.Time
-		user.CreatedAt = &timestamp
+		user.CreatedAt = new(createdAt.Time)
 	}
 
 	return &user, nil

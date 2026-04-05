@@ -7,6 +7,7 @@ import (
 
 type Handlers struct {
 	Auth      *handlers.AuthHandler
+	Bookings  *handlers.BookingsHandler
 	Rooms     *handlers.RoomsHandler
 	Schedules *handlers.SchedulesHandler
 	Slots     *handlers.SlotsHandler
@@ -25,6 +26,7 @@ func SetupMainRouter(
 
 	SetupInfoRoutes(mux)
 	SetupAuthRoutes(mux, handlers.Auth)
+	SetupBookingsRoutes(mux, handlers.Bookings, routeMiddlewares.Auth)
 	SetupRoomsRoutes(mux, handlers.Rooms, routeMiddlewares.Auth)
 	SetupSchedulesRoutes(mux, handlers.Schedules, routeMiddlewares.Auth)
 	SetupSlotsRoutes(mux, handlers.Slots, routeMiddlewares.Auth)

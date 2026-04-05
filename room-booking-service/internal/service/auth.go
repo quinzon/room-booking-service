@@ -58,14 +58,12 @@ func (s *AuthService) Register(ctx context.Context, email, password, role string
 		return nil, fmt.Errorf("hash password: %w", err)
 	}
 
-	createdAt := time.Now().UTC()
-
 	user := domain.User{
 		ID:           uuid.NewString(),
 		Email:        email,
 		PasswordHash: passwordHash,
 		Role:         domain.UserRole(role),
-		CreatedAt:    &createdAt,
+		CreatedAt:    new(time.Now().UTC()),
 	}
 
 	createdUser, err := s.usersRepo.Create(ctx, user)

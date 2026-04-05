@@ -5,11 +5,11 @@ import (
 	"errors"
 	"time"
 
+	"room-booking-service/internal/apperrors"
 	"room-booking-service/internal/domain"
 	database "room-booking-service/internal/infrastructure/db"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -45,6 +45,27 @@ func (repo *SlotsRepository) HasByDate(ctx context.Context, roomID string, from 
 	return false, err
 }
 
+func (repo *SlotsRepository) GetByIDForUpdate(ctx context.Context, slotID string) (*domain.Slot, error) {
+	const query = `
+		SELECT id, room_id, start_at, end_at
+		FROM slots
+		WHERE id = $1
+		FOR UPDATE
+	`
+
+	executor := database.GetExecutor(ctx, repo.db)
+	slot, err := scanSlot(executor.QueryRow(ctx, query, slotID))
+	if err == nil {
+		return slot, nil
+	}
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperrors.ErrSlotNotFound
+	}
+
+	return nil, err
+}
+
 func (repo *SlotsRepository) CreateMany(ctx context.Context, slots []domain.Slot) error {
 	if len(slots) == 0 {
 		return nil
@@ -52,53 +73,33 @@ func (repo *SlotsRepository) CreateMany(ctx context.Context, slots []domain.Slot
 
 	const query = `
 		INSERT INTO slots (id, room_id, start_at, end_at)
-		VALUES ($1, $2, $3, $4)
+		SELECT *
+		FROM unnest(
+			$1::uuid[],
+			$2::uuid[],
+			$3::timestamptz[],
+			$4::timestamptz[]
+		) AS slots(id, room_id, start_at, end_at)
+		ON CONFLICT (room_id, start_at) DO NOTHING
 	`
 
-	executor := database.GetExecutor(ctx, repo.db)
+	ids := make([]string, 0, len(slots))
+	roomIDs := make([]string, 0, len(slots))
+	starts := make([]time.Time, 0, len(slots))
+	ends := make([]time.Time, 0, len(slots))
 	for _, slot := range slots {
-		if _, err := executor.Exec(ctx, query, slot.ID, slot.RoomID, slot.Start, slot.End); err != nil {
-			return err
-		}
+		ids = append(ids, slot.ID)
+		roomIDs = append(roomIDs, slot.RoomID)
+		starts = append(starts, slot.Start)
+		ends = append(ends, slot.End)
+	}
+
+	executor := database.GetExecutor(ctx, repo.db)
+	if _, err := executor.Exec(ctx, query, ids, roomIDs, starts, ends); err != nil {
+		return err
 	}
 
 	return nil
-}
-
-func (repo *SlotsRepository) ListExistingDates(ctx context.Context, roomID string, from time.Time, to time.Time) ([]time.Time, error) {
-	const query = `
-		SELECT DISTINCT ((start_at AT TIME ZONE 'UTC')::date)
-		FROM slots
-		WHERE room_id = $1
-		  AND start_at >= $2
-		  AND start_at < $3
-		ORDER BY ((start_at AT TIME ZONE 'UTC')::date)
-	`
-
-	executor := database.GetExecutor(ctx, repo.db)
-	rows, err := executor.Query(ctx, query, roomID, from, to)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	dates := make([]time.Time, 0)
-	for rows.Next() {
-		var date pgtype.Date
-		if err := rows.Scan(&date); err != nil {
-			return nil, err
-		}
-
-		if date.Valid {
-			dates = append(dates, date.Time)
-		}
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return dates, nil
 }
 
 func (repo *SlotsRepository) ListAvailableByDate(ctx context.Context, roomID string, from time.Time, to time.Time) ([]domain.Slot, error) {
@@ -112,13 +113,13 @@ func (repo *SlotsRepository) ListAvailableByDate(ctx context.Context, roomID str
 			SELECT 1
 			FROM bookings b
 			WHERE b.slot_id = s.id
-			  AND b.status = 'active'
+			  AND b.status = $4
 		  )
 		ORDER BY s.start_at, s.id
 	`
 
 	executor := database.GetExecutor(ctx, repo.db)
-	rows, err := executor.Query(ctx, query, roomID, from, to)
+	rows, err := executor.Query(ctx, query, roomID, from, to, domain.BookingStatusActive)
 	if err != nil {
 		return nil, err
 	}

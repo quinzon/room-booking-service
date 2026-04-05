@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"room-booking-service/internal/apperrors"
 	"room-booking-service/internal/domain"
 	database "room-booking-service/internal/infrastructure/db"
 
@@ -38,28 +37,6 @@ func (repo *RoomsRepository) Create(ctx context.Context, room domain.Room) (*dom
 	}
 
 	return createdRoom, nil
-}
-
-func (repo *RoomsRepository) LockByID(ctx context.Context, roomID string) error {
-	const query = `
-		SELECT id
-		FROM rooms
-		WHERE id = $1
-		FOR UPDATE
-	`
-
-	executor := database.GetExecutor(ctx, repo.db)
-	var id string
-	err := executor.QueryRow(ctx, query, roomID).Scan(&id)
-	if err == nil {
-		return nil
-	}
-
-	if errors.Is(err, pgx.ErrNoRows) {
-		return apperrors.ErrRoomNotFound
-	}
-
-	return err
 }
 
 func (repo *RoomsRepository) ExistsByID(ctx context.Context, roomID string) (bool, error) {
@@ -127,18 +104,15 @@ func scanRoom(row interface{ Scan(dest ...any) error }) (*domain.Room, error) {
 	}
 
 	if description.Valid {
-		value := description.String
-		room.Description = &value
+		room.Description = new(description.String)
 	}
 
 	if capacity.Valid {
-		value := int(capacity.Int32)
-		room.Capacity = &value
+		room.Capacity = new(int(capacity.Int32))
 	}
 
 	if createdAt.Valid {
-		value := createdAt.Time
-		room.CreatedAt = &value
+		room.CreatedAt = new(createdAt.Time)
 	}
 
 	return &room, nil
