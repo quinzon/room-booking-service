@@ -22,27 +22,6 @@ func NewSchedulesRepository(db *pgxpool.Pool) *SchedulesRepository {
 	return &SchedulesRepository{db: db}
 }
 
-func (repo *SchedulesRepository) ExistsByRoomID(ctx context.Context, roomID string) (bool, error) {
-	const query = `
-		SELECT 1
-		FROM schedules
-		WHERE room_id = $1
-	`
-
-	executor := database.GetExecutor(ctx, repo.db)
-	var exists int
-	err := executor.QueryRow(ctx, query, roomID).Scan(&exists)
-	if err == nil {
-		return true, nil
-	}
-
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-
-	return false, err
-}
-
 func (repo *SchedulesRepository) GetByRoomID(ctx context.Context, roomID string) (*domain.Schedule, error) {
 	const query = `
 		SELECT id, room_id, days_of_week, to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI')
@@ -82,8 +61,13 @@ func (repo *SchedulesRepository) Create(ctx context.Context, schedule domain.Sch
 	}
 
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		return nil, apperrors.ErrInvalidRequest
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "23503":
+			return nil, apperrors.ErrRoomNotFound
+		case "23505":
+			return nil, apperrors.ErrScheduleExists
+		}
 	}
 
 	return nil, err
